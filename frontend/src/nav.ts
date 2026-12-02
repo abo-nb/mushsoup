@@ -4,6 +4,7 @@ export type NavKey =
   | 'recent'
   | 'banks'
   | 'notes'
+  | 'resources'
   | 'public'
   | 'leaderboard'
   | 'favorites'
@@ -25,6 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'recent', label: '最近', path: '/', icon: 'clock' },
   { key: 'banks', label: '题库', path: '/banks', icon: 'book' },
   { key: 'notes', label: '讲义', path: '/notes', icon: 'document' },
+  { key: 'resources', label: '资源', path: '/resources', icon: 'folder' },
   { key: 'public', label: '公开', path: '/public', icon: 'globe' },
   { key: 'leaderboard', label: '排行', path: '/leaderboard', icon: 'trophy' },
   { key: 'favorites', label: '收藏', path: '/favorites', icon: 'star' },
@@ -40,6 +42,7 @@ const DEFAULT_ORDER: NavKey[] = [
   'recent',
   'banks',
   'notes',
+  'resources',
   'public',
   'favorites',
   'leaderboard',

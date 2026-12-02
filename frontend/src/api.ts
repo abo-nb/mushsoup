@@ -101,6 +101,23 @@ export interface CreateRangeBody {
   algorithm?: string | null
 }
 
+/** 资源区的一条文件；文件本体在存储层（开发用本地目录，生产用 Google Drive）。 */
+export interface ResourceItem {
+  id: string
+  ownerId: string
+  ownerName: string | null
+  name: string
+  description: string | null
+  tags: string[]
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  previewKind: 'pdf' | 'image' | 'other'
+  isMine: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 export interface ShortLink {
   code: string
   kind: 'bank' | 'note'
@@ -752,6 +769,46 @@ export const api = {
 
   deleteRange: (rangeId: string) =>
     request<void>(`/api/ranges/${encodeURIComponent(rangeId)}`, { method: 'DELETE' }),
+
+  resources: () => request<ResourceItem[]>('/api/resources'),
+
+  resource: (resourceId: string) =>
+    request<ResourceItem>(`/api/resources/${encodeURIComponent(resourceId)}`),
+
+  deleteResource: (resourceId: string) =>
+    request<void>(`/api/resources/${encodeURIComponent(resourceId)}`, { method: 'DELETE' }),
+
+  /** 文件预览/下载地址；PDF 直接塞进 iframe。 */
+  resourceContentUrl: (resourceId: string, download = false) =>
+    `/api/resources/${encodeURIComponent(resourceId)}/content${download ? '?download=1' : ''}`,
+
+  /** multipart 上传要走 XHR 才能拿到进度，fetch 没有上传进度事件。 */
+  uploadResource: (form: FormData, onProgress?: (percent: number) => void) =>
+    new Promise<ResourceItem>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', '/api/resources')
+      xhr.withCredentials = true
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)))
+        }
+      }
+      xhr.onerror = () => reject(new Error('上传失败，请检查网络'))
+      xhr.onload = () => {
+        let body: { detail?: string; title?: string } | null = null
+        try {
+          body = xhr.responseText ? JSON.parse(xhr.responseText) : null
+        } catch {
+          body = null
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(body as ResourceItem)
+          return
+        }
+        reject(new Error(body?.detail ?? body?.title ?? `上传失败（${xhr.status}）`))
+      }
+      xhr.send(form)
+    }),
 
   addBankMember: (bankId: string, userId: string) =>
     request<Bank>(`/api/banks/${encodeURIComponent(bankId)}/members`, {

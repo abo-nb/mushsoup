@@ -18,6 +18,7 @@ using KeepAlive;
 using Questions;
 using Ranges;
 using Recents;
+using Resources;
 using Favorites;
 using ShortLinks;
 using Scheduling;
@@ -93,6 +94,7 @@ IModule[] modules =
     new FavoritesModule(),
     new ShortLinksModule(),
     new RangesModule(),
+    new ResourcesModule(),
 ];
 
 foreach (var module in modules)

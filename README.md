@@ -2,7 +2,7 @@
 
 班级内共享题库 + 记忆算法驱动的刷题网站。
 
-已实现：**P1a**（登录、题库、单选/多选、练习判分）、**P1b**（公用选项池）、**P2**（记忆调度、每日复习、无限刷题）、**P1c**（批量导入、校验预览、LLM 提示词）、**P3-lite**（手动公开、公开内容页、题库设置、成员共享、学科标签、题目图片上传）、**讲义**（结构化 JSON 块、深层目录、阅读/设置/导入页）、**章节练习**、**深色模式**、**排行榜**（答对率 / 资料贡献 / 刷题量）、**最近**（最近常用 + 最新公开）、**分享短链接**（游客可读可练、不保存）、**继续练习**、**简体/繁体切换**、**收藏**。
+已实现：**P1a**（登录、题库、单选/多选、练习判分）、**P1b**（公用选项池）、**P2**（记忆调度、每日复习、无限刷题）、**P1c**（批量导入、校验预览、LLM 提示词）、**P3-lite**（手动公开、公开内容页、题库设置、成员共享、学科标签、题目图片上传）、**讲义**（结构化 JSON 块、深层目录、阅读/设置/导入页）、**章节练习**、**深色模式**、**排行榜**（答对率 / 资料贡献 / 刷题量）、**最近**（最近常用 + 最新公开）、**分享短链接**（游客可读可练、不保存）、**继续练习**、**简体/繁体切换**、**收藏**、**练习范围**、**资源区**（文件上传、PDF 预览、Google Drive 存储）。
 
 ## 技术栈
 
@@ -186,6 +186,43 @@ API Key 只配置在服务端，浏览器永远拿不到，也不要提交进仓
 - 未登录时：进入游客视图，公开讲义可整份阅读，公开题库可逐题练习；判分在服务端完成，但**不写任何记录**
 - 只有公开内容能生成链接；内容改回私有后，旧链接打开会提示不可用
 - 游客视图在 `/share/bank/:id` 和 `/share/note/:id`，路由不带登录守卫；前端的 401 自动跳登录会跳过 `/s/`、`/share/` 和 `/api/public/`
+
+### 资源区
+
+导航里的「资源」放班里的文件：试卷、课件、压缩包都行，上传时填名称、至少一个标签和说明，上传后所有人可见。
+
+- 单个文件上限 50 MB；上传前先选文件，名称会自动填成去掉扩展名的文件名
+- PDF 和 PNG / JPEG / WebP / GIF 在站内预览（PDF 用浏览器自带阅读器，拖动进度条依赖后端的 Range 支持），其余格式只提供下载
+- 文件本体不进 MongoDB：开发环境落在 `Resources:LocalDirectory`（默认 `data/resources`），生产走 Google Drive；MongoDB 只存名称、描述、标签、大小、作者和 Drive 文件 id
+- 只有上传者能删除；列表 30 秒缓存，上传/删除后立即失效
+- 内联预览只放行 PDF 和四种位图，HTML、SVG 等一律 `application/octet-stream` + `attachment`，避免同源脚本
+- 接口：`POST /api/resources`（multipart）、`GET /api/resources`、`GET /api/resources/{id}`、`GET /api/resources/{id}/content`（`?download=1` 走附件）、`DELETE /api/resources/{id}`，全部需要登录
+- **用户不直连 Google**：浏览器只请求本站的 `/api/resources/{id}/content`，后端带凭据去 Drive 取流再转发；页面和接口都不暴露 Drive 文件 id，Drive 端也不开公开共享，拿不到直链。代价是文件流量走本站（Render），不走用户的 Google 会话
+
+#### 接到 Google Drive
+
+默认 `Resources:Storage=local`，开发时不需要任何 Google 配置。生产用 Drive：
+
+1. 在 Google Cloud 项目里启用 Drive API，创建 OAuth 客户端（桌面应用），拿到 client id / secret
+2. 用该客户端授权一次，拿 refresh token，拼成已授权用户 JSON：
+
+   ```json
+   {"type":"authorized_user","client_id":"...","client_secret":"...","refresh_token":"..."}
+   ```
+
+3. 在 Drive 里建一个专用文件夹，记下 folder id（分享链接 `/folders/` 后面那段）
+4. 配置环境变量：
+
+   ```bash
+   Resources__Storage=drive
+   Resources__Drive__FolderId=<folder id>
+   Resources__Drive__CredentialsJson=<上面的 JSON，单行>
+   # 或者用文件：Resources__Drive__CredentialsFile=/path/to/credentials.json
+   ```
+
+> 服务账号 JSON 也支持（`type: "service_account"`），但服务账号没有自己的存储配额：往个人 Google 账号的「我的云端硬碟」上传会报 `storageQuotaExceeded`，必须用 Workspace 的共享云端硬碟把服务账号加为成员。个人账号请用上面的 OAuth 刷新令牌。
+>
+> 凭据没配好时站点不会启动失败：启动打 warning，上传接口返回 503 `storage_unavailable`。
 
 ### 收藏
 

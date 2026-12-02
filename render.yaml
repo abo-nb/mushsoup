@@ -4,12 +4,14 @@
 #  为什么用 Docker：Render 没有原生 .NET 运行时，Dockerfile 会先构建
 #  前端，再把 dist 放进后端 wwwroot，由 ASP.NET Core 同源提供页面和 /api。
 #
-#  ⚠️ 两个 sync: false 的变量需要在 Render 后台填写，不会进 Git：
+#  ⚠️ 四个 sync: false 的变量需要在 Render 后台填写，不会进 Git：
 #    - Mongo__ConnectionString：MongoDB 连接串（含凭据）
 #    - Verification__ApiKey：外部 Discord 验证服务的 Key
+#    - Resources__Drive__FolderId：Google Drive 文件夹 id
+#    - Resources__Drive__CredentialsJson：Google Drive 凭据 JSON（已授权用户的 OAuth JSON 或服务账号 JSON）
 #
-#  ⚠️ 免费层没有持久化磁盘：上传的图片和每日用量计数放在 /tmp，
-#     重新部署后会清空；业务数据都在 MongoDB 里。
+#  ⚠️ 免费层没有持久化磁盘：上传的图片、本地资源兜底和每日用量计数放在 /tmp，
+#     重新部署后会清空；业务数据都在 MongoDB，资源文件本体在 Google Drive。
 # ─────────────────────────────────────────────────────────────
 services:
   - type: web
@@ -52,3 +54,13 @@ services:
         value: /tmp/mongo-usage.json
       - key: Assets__Directory
         value: /tmp/assets
+
+      # ── 资源区（文件本体在 Google Drive）──────────────────
+      - key: Resources__Storage
+        value: drive
+      - key: Resources__Drive__FolderId
+        sync: false
+      - key: Resources__Drive__CredentialsJson
+        sync: false
+      - key: Resources__LocalDirectory
+        value: /tmp/resources

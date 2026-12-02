@@ -18,6 +18,7 @@ import './styles/leaderboard.css'
 import './styles/recent.css'
 import './styles/favorites.css'
 import './styles/share.css'
+import './styles/resources.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {

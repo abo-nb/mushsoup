@@ -20,6 +20,8 @@ import { PublicBanksPage } from './pages/PublicBanksPage'
 import { QuestionEditorPage } from './pages/QuestionEditorPage'
 import { QuestionSettingsPage } from './pages/QuestionSettingsPage'
 import { RecentPage } from './pages/RecentPage'
+import { ResourcePage } from './pages/ResourcePage'
+import { ResourcesPage } from './pages/ResourcesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ShareLandingPage } from './pages/ShareLandingPage'
 import { SharedBankPage } from './pages/SharedBankPage'
@@ -63,6 +65,8 @@ export default function App() {
         <Route path="/notes/import" element={<NoteImportPage />} />
         <Route path="/notes/:id/settings" element={<NoteSettingsPage />} />
         <Route path="/notes/:id" element={<NotePage />} />
+        <Route path="/resources" element={<ResourcesPage />} />
+        <Route path="/resources/:resourceId" element={<ResourcePage />} />
         <Route path="/banks/:id" element={<BankDetailPage />} />
         <Route path="/banks/:id/settings" element={<BankSettingsPage />} />
         <Route path="/banks/:id/questions" element={<QuestionSettingsPage />} />
