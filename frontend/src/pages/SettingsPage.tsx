@@ -11,6 +11,7 @@ import { ALGORITHM_OPTIONS, isMemoryAlgorithm, storeAlgorithm } from '../algorit
 import {
   MAX_PINNED,
   NAV_ITEMS_BY_KEY,
+  canSeeNavItem,
   getNavConfig,
   resetNavConfig,
   setNavConfig,
@@ -214,7 +215,7 @@ export function SettingsPage() {
           <ul className="nav-settings-list">
             {navConfig.order.map((key, index) => {
               const item = NAV_ITEMS_BY_KEY.get(key)
-              if (!item) return null
+              if (!item || !canSeeNavItem(key, user?.isAdmin)) return null
               const pinned = navConfig.pinned.includes(key)
               const atLimit = navConfig.pinned.length >= MAX_PINNED
               return (

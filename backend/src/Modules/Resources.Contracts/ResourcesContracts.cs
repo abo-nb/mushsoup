@@ -15,3 +15,11 @@ public sealed record ResourceDto(
     bool IsMine,
     DateTime CreatedAt,
     DateTime UpdatedAt);
+
+/// <summary>管理员视角的资源读写入口，不校验上传者。</summary>
+public interface IResourceDirectory
+{
+    Task<IReadOnlyList<ResourceDto>> ListAllAsync(CancellationToken cancellationToken = default);
+
+    Task DeleteAsAdminAsync(string resourceId, CancellationToken cancellationToken = default);
+}

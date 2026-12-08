@@ -11,6 +11,7 @@ export interface User {
   avatarUrl: string | null
   classId: string | null
   prefs: UserPrefs
+  isAdmin?: boolean
 }
 
 export interface VerifyMember {
@@ -116,6 +117,44 @@ export interface ResourceItem {
   isMine: boolean
   createdAt: string
   updatedAt: string
+}
+
+export interface AnalyticsDay {
+  date: string
+  views: number
+  visitors: number
+}
+
+export interface AnalyticsPath {
+  path: string
+  views: number
+}
+
+export interface AnalyticsSummary {
+  days: number
+  views: number
+  visitors: number
+  trend: AnalyticsDay[]
+  topPaths: AnalyticsPath[]
+}
+
+export interface AdminOverview {
+  members: number
+  admins: number
+  banks: number
+  publicBanks: number
+  notes: number
+  publicNotes: number
+  resources: number
+  resourceBytes: number
+  questions: number
+}
+
+export interface AdminMember {
+  id: string
+  displayName: string
+  avatarUrl: string | null
+  isAdmin: boolean
 }
 
 export interface ShortLink {
@@ -469,6 +508,7 @@ export interface NoteSummary {
   sectionCount?: number
   createdAt?: string
   updatedAt?: string
+  ownerName?: string | null
 }
 
 export interface Note extends NoteSummary {
@@ -777,6 +817,39 @@ export const api = {
 
   deleteResource: (resourceId: string) =>
     request<void>(`/api/resources/${encodeURIComponent(resourceId)}`, { method: 'DELETE' }),
+
+  analyticsSummary: (days: number) =>
+    request<AnalyticsSummary>(`/api/analytics/summary?days=${days}`),
+
+  /** 页面访问上报：keepalive 让切页/关标签时也能发出去，失败静默。 */
+  trackPageView: (path: string) => {
+    void fetch('/api/analytics/pageview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path }),
+      credentials: 'same-origin',
+      keepalive: true,
+    }).catch(() => {})
+  },
+
+  adminOverview: () => request<AdminOverview>('/api/admin/overview'),
+
+  adminBanks: () => request<Bank[]>('/api/admin/banks'),
+
+  adminNotes: () => request<NoteSummary[]>('/api/admin/notes'),
+
+  adminResources: () => request<ResourceItem[]>('/api/admin/resources'),
+
+  adminMembers: () => request<AdminMember[]>('/api/admin/members'),
+
+  adminDeleteBank: (bankId: string) =>
+    request<void>(`/api/admin/banks/${encodeURIComponent(bankId)}`, { method: 'DELETE' }),
+
+  adminDeleteNote: (noteId: string) =>
+    request<void>(`/api/admin/notes/${encodeURIComponent(noteId)}`, { method: 'DELETE' }),
+
+  adminDeleteResource: (resourceId: string) =>
+    request<void>(`/api/admin/resources/${encodeURIComponent(resourceId)}`, { method: 'DELETE' }),
 
   /** 文件预览/下载地址；PDF 直接塞进 iframe。 */
   resourceContentUrl: (resourceId: string, download = false) =>

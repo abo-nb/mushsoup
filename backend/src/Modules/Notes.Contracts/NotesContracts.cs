@@ -20,7 +20,9 @@ public sealed record NoteSummaryDto(
     int SectionCount,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    IReadOnlyList<string> Chapters);
+    IReadOnlyList<string> Chapters,
+    /// <summary>创建者显示名；只有管理后台列表会填，其它路径为 null。</summary>
+    string? OwnerName = null);
 
 public sealed record NoteDto(
     string Id,
@@ -56,4 +58,9 @@ public interface INoteDirectory
 
     /// <summary>公开且未删除，用于短链接与游客访问的准入判断。</summary>
     Task<bool> IsPublicAsync(string noteId, CancellationToken cancellationToken = default);
+
+    /// <summary>管理员视角：所有未删除讲义（含私有），按更新时间倒序，带创建者显示名。</summary>
+    Task<IReadOnlyList<NoteSummaryDto>> ListAllAsync(CancellationToken cancellationToken = default);
+
+    Task DeleteAsAdminAsync(string noteId, CancellationToken cancellationToken = default);
 }

@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Configuration;
+using Admin;
+using Analytics;
 using Assets;
 using Banks;
 using BuildingBlocks.Contracts;
@@ -95,6 +97,8 @@ IModule[] modules =
     new ShortLinksModule(),
     new RangesModule(),
     new ResourcesModule(),
+    new AnalyticsModule(),
+    new AdminModule(),
 ];
 
 foreach (var module in modules)

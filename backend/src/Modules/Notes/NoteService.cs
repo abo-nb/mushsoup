@@ -2,13 +2,16 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using BuildingBlocks.Contracts;
 using BuildingBlocks.Infrastructure;
+using Identity.Contracts;
 using MongoDB.Driver;
 using Notes.Contracts;
 
 namespace Notes;
 
-internal sealed class NoteService(MongoDatabaseProvider database, NoteCache cache) : INoteDirectory
+internal sealed class NoteService(MongoDatabaseProvider database, IUserDirectory users, NoteCache cache) : INoteDirectory
 {
+    private const int MaxAdminListItems = 1000;
+
     private static readonly TimeSpan ListTtl = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan ItemTtl = TimeSpan.FromMinutes(5);
 
@@ -71,9 +74,33 @@ internal sealed class NoteService(MongoDatabaseProvider database, NoteCache cach
             .Sort(Builders<NoteDocument>.Sort.Descending(x => x.UpdatedAt))
             .ToListAsync(cancellationToken);
 
-        IReadOnlyList<NoteSummaryDto> result = notes.Select(ToSummary).ToList();
+        IReadOnlyList<NoteSummaryDto> result = notes.Select(note => ToSummary(note)).ToList();
         cache.Set(key, result, ListTtl);
         return result;
+    }
+
+    /// <summary>管理员视角：所有未删除讲义（含私有），按更新时间倒序，批量补创建者显示名。</summary>
+    public async Task<IReadOnlyList<NoteSummaryDto>> ListAllAsync(CancellationToken cancellationToken = default)
+    {
+        var notes = await Notes
+            .Find(Builders<NoteDocument>.Filter.Eq(x => x.DeletedAt, (DateTime?)null))
+            .Sort(Builders<NoteDocument>.Sort.Descending(x => x.UpdatedAt))
+            .Limit(MaxAdminListItems)
+            .ToListAsync(cancellationToken);
+
+        var ownerIds = notes
+            .Select(note => note.OwnerId)
+            .Where(id => !string.IsNullOrEmpty(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var names = ownerIds.Count == 0
+            ? new Dictionary<string, string>(StringComparer.Ordinal)
+            : (await users.GetManyAsync(ownerIds, cancellationToken))
+                .ToDictionary(user => user.Id, user => user.DisplayName, StringComparer.Ordinal);
+
+        return notes
+            .Select(note => ToSummary(note, names.GetValueOrDefault(note.OwnerId)))
+            .ToList();
     }
 
     /// <summary>不可见与不存在都返回 null，由端点统一转 404，避免泄露讲义是否存在。</summary>
@@ -223,9 +250,24 @@ internal sealed class NoteService(MongoDatabaseProvider database, NoteCache cach
     public async Task DeleteAsync(string noteId, string userId, CancellationToken cancellationToken = default)
     {
         await RequireOwnerAsync(noteId, userId, cancellationToken);
+        await SoftDeleteAsync(noteId, cancellationToken);
+    }
+
+    /// <summary>管理员删除不校验所有者；不存在抛 404。</summary>
+    public async Task DeleteAsAdminAsync(string noteId, CancellationToken cancellationToken = default)
+    {
+        var result = await SoftDeleteAsync(noteId, cancellationToken);
+        if (result.MatchedCount == 0)
+        {
+            throw new NotFoundException("讲义不存在");
+        }
+    }
+
+    private async Task<UpdateResult> SoftDeleteAsync(string noteId, CancellationToken cancellationToken)
+    {
         var now = DateTime.UtcNow;
 
-        await Notes.UpdateOneAsync(
+        var result = await Notes.UpdateOneAsync(
             ActiveIdFilter(noteId),
             Builders<NoteDocument>.Update
                 .Set(x => x.DeletedAt, now)
@@ -233,6 +275,7 @@ internal sealed class NoteService(MongoDatabaseProvider database, NoteCache cach
             cancellationToken: cancellationToken);
 
         cache.Invalidate();
+        return result;
     }
 
     private async Task<NoteDocument> RequireOwnerAsync(string noteId, string userId, CancellationToken cancellationToken)
@@ -384,7 +427,7 @@ internal sealed class NoteService(MongoDatabaseProvider database, NoteCache cach
         return f.And(f.Eq(x => x.Id, noteId), f.Eq(x => x.DeletedAt, (DateTime?)null));
     }
 
-    private static NoteSummaryDto ToSummary(NoteDocument note) => new(
+    private static NoteSummaryDto ToSummary(NoteDocument note, string? ownerName = null) => new(
         note.Id,
         note.OwnerId,
         note.Title,
@@ -396,7 +439,8 @@ internal sealed class NoteService(MongoDatabaseProvider database, NoteCache cach
         note.SectionCount,
         note.CreatedAt,
         note.UpdatedAt,
-        NoteChapters.FromJson(note.ContentJson));
+        NoteChapters.FromJson(note.ContentJson),
+        ownerName);
 
     private static NoteDto ToDto(NoteDocument note)
     {

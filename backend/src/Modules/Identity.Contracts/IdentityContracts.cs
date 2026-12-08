@@ -13,7 +13,8 @@ public sealed record UserDto(
     string DisplayName,
     string? AvatarUrl,
     string? ClassId,
-    UserPrefsDto Prefs);
+    UserPrefsDto Prefs,
+    bool IsAdmin = false);
 
 public sealed record UserSummaryDto(string Id, string DisplayName, string? ClassId, string? AvatarUrl = null);
 

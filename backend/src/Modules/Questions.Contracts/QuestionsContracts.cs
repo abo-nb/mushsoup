@@ -106,6 +106,9 @@ public interface IQuestionCatalog
     Task<IReadOnlyDictionary<string, int>> CountCreatedByUsersAsync(
         IReadOnlyCollection<string> userIds,
         CancellationToken cancellationToken = default);
+
+    /// <summary>所有未删除题目的数量，供管理后台概览。</summary>
+    Task<int> CountAllAsync(CancellationToken cancellationToken = default);
 }
 
 public interface ICardFactory

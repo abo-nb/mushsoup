@@ -74,4 +74,9 @@ public interface IBankDirectory
 
     /// <summary>当前所有公开、未删除的题库 id，供跨模块过滤公开内容。</summary>
     Task<IReadOnlyCollection<string>> ListPublicIdsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>管理员视角：所有未删除题库（含私有），按创建时间倒序，带创建者显示名。</summary>
+    Task<IReadOnlyList<BankDto>> ListAllAsync(CancellationToken cancellationToken = default);
+
+    Task DeleteAsAdminAsync(string bankId, CancellationToken cancellationToken = default);
 }

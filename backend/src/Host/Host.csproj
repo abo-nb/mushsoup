@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BuildingBlocks\BuildingBlocks.Infrastructure\BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Analytics\Analytics.csproj" />
     <ProjectReference Include="..\Modules\Identity\Identity.csproj" />
     <ProjectReference Include="..\Modules\Classes\Classes.csproj" />
     <ProjectReference Include="..\Modules\Banks\Banks.csproj" />
@@ -16,6 +17,7 @@
     <ProjectReference Include="..\Modules\ShortLinks\ShortLinks.csproj" />
     <ProjectReference Include="..\Modules\Ranges\Ranges.csproj" />
     <ProjectReference Include="..\Modules\Resources\Resources.csproj" />
+    <ProjectReference Include="..\Modules\Admin\Admin.csproj" />
   </ItemGroup>
 
   <ItemGroup>

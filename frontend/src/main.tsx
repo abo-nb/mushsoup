@@ -19,6 +19,8 @@ import './styles/recent.css'
 import './styles/favorites.css'
 import './styles/share.css'
 import './styles/resources.css'
+import './styles/analytics.css'
+import './styles/admin.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {

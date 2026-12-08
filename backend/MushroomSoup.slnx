@@ -7,6 +7,10 @@
     <Project Path="src/BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Admin.Contracts/Admin.Contracts.csproj" />
+    <Project Path="src/Modules/Admin/Admin.csproj" />
+    <Project Path="src/Modules/Analytics.Contracts/Analytics.Contracts.csproj" />
+    <Project Path="src/Modules/Analytics/Analytics.csproj" />
     <Project Path="src/Modules/Assets.Contracts/Assets.Contracts.csproj" />
     <Project Path="src/Modules/Assets/Assets.csproj" />
     <Project Path="src/Modules/Banks.Contracts/Banks.Contracts.csproj" />

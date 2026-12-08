@@ -37,6 +37,7 @@ internal sealed class BankService(
     private const int MaxTagCount = 20;
     private const int MaxTagLength = 30;
     private const int MaxYearLength = 20;
+    private const int MaxAdminListItems = 1000;
 
     private static readonly TimeSpan AccessTtl = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan MissingAccessTtl = TimeSpan.FromSeconds(15);
@@ -120,6 +121,18 @@ internal sealed class BankService(
         IReadOnlyCollection<string> result = ids;
         cache.Set(key, result, ListTtl);
         return result;
+    }
+
+    /// <summary>管理员视角：所有未删除题库（含私有），按创建时间倒序，带创建者显示名。</summary>
+    public async Task<IReadOnlyList<BankDto>> ListAllAsync(CancellationToken cancellationToken = default)
+    {
+        var banks = await Banks
+            .Find(Builders<BankDocument>.Filter.Eq(x => x.DeletedAt, (DateTime?)null))
+            .Sort(Builders<BankDocument>.Sort.Descending(x => x.CreatedAt))
+            .Limit(MaxAdminListItems)
+            .ToListAsync(cancellationToken);
+
+        return await WithOwnerNamesAsync(banks, cancellationToken);
     }
 
     /// <summary>公开列表要显示创建者的 Discord 显示名，这里批量补齐，查不到就留空。</summary>
@@ -317,14 +330,30 @@ internal sealed class BankService(
     public async Task DeleteAsync(string bankId, string userId, CancellationToken cancellationToken = default)
     {
         await RequireOwnerAsync(bankId, userId, cancellationToken);
+        await SoftDeleteAsync(bankId, cancellationToken);
+    }
+
+    /// <summary>管理员删除不校验所有者，也不级联删题；不存在抛 404。</summary>
+    public async Task DeleteAsAdminAsync(string bankId, CancellationToken cancellationToken = default)
+    {
+        var result = await SoftDeleteAsync(bankId, cancellationToken);
+        if (result.MatchedCount == 0)
+        {
+            throw new NotFoundException("题库不存在");
+        }
+    }
+
+    private async Task<UpdateResult> SoftDeleteAsync(string bankId, CancellationToken cancellationToken)
+    {
         var now = DateTime.UtcNow;
-        await Banks.UpdateOneAsync(
+        var result = await Banks.UpdateOneAsync(
             ActiveIdFilter(bankId),
             Builders<BankDocument>.Update
                 .Set(x => x.DeletedAt, now)
                 .Set(x => x.UpdatedAt, now),
             cancellationToken: cancellationToken);
         cache.Invalidate();
+        return result;
     }
 
     public async Task<BankDto> AddMemberAsync(

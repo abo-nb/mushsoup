@@ -143,7 +143,7 @@ public sealed class UserService(
         await SignInAsync(user);
         await tickets.DeleteAsync(ticket.Id, cancellationToken);
 
-        return ToDto(user);
+        return await ToDtoAsync(user, cancellationToken);
     }
 
     public async Task LogoutAsync()
@@ -156,7 +156,7 @@ public sealed class UserService(
     public async Task<UserDto> GetMeAsync(CancellationToken cancellationToken)
     {
         var user = await RequireUserAsync(cancellationToken);
-        return ToDto(user);
+        return await ToDtoAsync(user, cancellationToken);
     }
 
     public async Task<UserDto> UpdatePrefsAsync(UpdatePrefsRequest request, CancellationToken cancellationToken)
@@ -207,7 +207,7 @@ public sealed class UserService(
             cancellationToken)
             ?? throw new NotFoundException("用户不存在");
 
-        return ToDto(user);
+        return await ToDtoAsync(user, cancellationToken);
     }
 
     private async Task<UserDocument> SaveVerifiedUserAsync(
@@ -305,14 +305,21 @@ public sealed class UserService(
             });
     }
 
-    private static UserDto ToDto(UserDocument user) => new(
-        user.Id,
-        user.Username,
-        user.DisplayName,
-        user.AvatarUrl,
-        user.ClassId,
-        new UserPrefsDto(
-            user.Prefs?.ShuffleOptions ?? UserPrefsDto.Default.ShuffleOptions,
-            user.Prefs?.SubmitMode ?? UserPrefsDto.Default.SubmitMode,
-            user.Prefs?.MemoryAlgorithm ?? UserPrefsDto.Default.MemoryAlgorithm));
+    private async Task<UserDto> ToDtoAsync(UserDocument user, CancellationToken cancellationToken)
+    {
+        var isAdmin = !string.IsNullOrEmpty(user.ClassId)
+            && await classes.IsAdminAsync(user.ClassId, user.Id, cancellationToken);
+
+        return new UserDto(
+            user.Id,
+            user.Username,
+            user.DisplayName,
+            user.AvatarUrl,
+            user.ClassId,
+            new UserPrefsDto(
+                user.Prefs?.ShuffleOptions ?? UserPrefsDto.Default.ShuffleOptions,
+                user.Prefs?.SubmitMode ?? UserPrefsDto.Default.SubmitMode,
+                user.Prefs?.MemoryAlgorithm ?? UserPrefsDto.Default.MemoryAlgorithm),
+            isAdmin);
+    }
 }

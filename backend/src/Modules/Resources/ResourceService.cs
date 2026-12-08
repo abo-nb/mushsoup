@@ -37,9 +37,10 @@ internal sealed class ResourceService(
     IResourceStorage storage,
     ResourceCache cache,
     ResourcesOptions options,
-    ILogger<ResourceService> logger)
+    ILogger<ResourceService> logger) : IResourceDirectory
 {
     private const int MaxListItems = 500;
+    private const int MaxAdminListItems = 1000;
     private const int MaxNameLength = 80;
     private const int MaxDescriptionLength = 500;
     private const int MaxFileNameLength = 200;
@@ -83,10 +84,7 @@ internal sealed class ResourceService(
             .Where(id => !string.IsNullOrEmpty(id))
             .Distinct(StringComparer.Ordinal)
             .ToList();
-        var names = ownerIds.Count == 0
-            ? new Dictionary<string, string>(StringComparer.Ordinal)
-            : (await users.GetManyAsync(ownerIds, cancellationToken))
-                .ToDictionary(user => user.Id, user => user.DisplayName, StringComparer.Ordinal);
+        var names = await LoadOwnerNamesAsync(ownerIds, cancellationToken);
 
         var result = items
             .Select(item => ResourceMapper.ToDto(
@@ -97,6 +95,40 @@ internal sealed class ResourceService(
 
         cache.Set<IReadOnlyList<ResourceDto>>(key, result, ListTtl);
         return result;
+    }
+
+    /// <summary>管理员视角：所有未删除资源，按创建时间倒序，补作者名；IsMine 一律 false。</summary>
+    public async Task<IReadOnlyList<ResourceDto>> ListAllAsync(CancellationToken cancellationToken = default)
+    {
+        var items = await Items
+            .Find(Builders<ResourceDocument>.Filter.Eq(x => x.DeletedAt, (DateTime?)null))
+            .Sort(Builders<ResourceDocument>.Sort.Descending(x => x.CreatedAt))
+            .Limit(MaxAdminListItems)
+            .ToListAsync(cancellationToken);
+
+        var ownerIds = items
+            .Select(item => item.OwnerId)
+            .Where(id => !string.IsNullOrEmpty(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var names = await LoadOwnerNamesAsync(ownerIds, cancellationToken);
+
+        return items
+            .Select(item => ResourceMapper.ToDto(item, names.GetValueOrDefault(item.OwnerId), isMine: false))
+            .ToList();
+    }
+
+    private async Task<Dictionary<string, string>> LoadOwnerNamesAsync(
+        IReadOnlyList<string> ownerIds,
+        CancellationToken cancellationToken)
+    {
+        if (ownerIds.Count == 0)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        return (await users.GetManyAsync(ownerIds, cancellationToken))
+            .ToDictionary(user => user.Id, user => user.DisplayName, StringComparer.Ordinal);
     }
 
     public async Task<ResourceDto?> GetAsync(
@@ -197,22 +229,41 @@ internal sealed class ResourceService(
         string userId,
         CancellationToken cancellationToken)
     {
-        var f = Builders<ResourceDocument>.Filter;
-        var resource = await Items
-            .Find(f.And(
-                f.Eq(x => x.Id, resourceId),
-                f.Eq(x => x.DeletedAt, (DateTime?)null)))
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new NotFoundException("资源不存在");
+        var resource = await RequireActiveAsync(resourceId, cancellationToken);
 
         if (resource.OwnerId != userId)
         {
             throw new ForbiddenException("只有资源上传者可以删除");
         }
 
+        await SoftDeleteAsync(resource, cancellationToken);
+    }
+
+    /// <summary>管理员删除不校验上传者；不存在抛 404，存储文件仍然尽力删除。</summary>
+    public async Task DeleteAsAdminAsync(string resourceId, CancellationToken cancellationToken = default)
+    {
+        var resource = await RequireActiveAsync(resourceId, cancellationToken);
+        await SoftDeleteAsync(resource, cancellationToken);
+    }
+
+    private async Task<ResourceDocument> RequireActiveAsync(
+        string resourceId,
+        CancellationToken cancellationToken)
+    {
+        var f = Builders<ResourceDocument>.Filter;
+        return await Items
+            .Find(f.And(
+                f.Eq(x => x.Id, resourceId),
+                f.Eq(x => x.DeletedAt, (DateTime?)null)))
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("资源不存在");
+    }
+
+    private async Task SoftDeleteAsync(ResourceDocument resource, CancellationToken cancellationToken)
+    {
         var now = DateTime.UtcNow;
         await Items.UpdateOneAsync(
-            f.Eq(x => x.Id, resourceId),
+            Builders<ResourceDocument>.Filter.Eq(x => x.Id, resource.Id),
             Builders<ResourceDocument>.Update
                 .Set(x => x.DeletedAt, now)
                 .Set(x => x.UpdatedAt, now),
@@ -230,7 +281,7 @@ internal sealed class ResourceService(
             logger.LogWarning(
                 ex,
                 "资源 {ResourceId} 已软删除，但存储文件 {Key} 删除失败：{Message}",
-                resourceId,
+                resource.Id,
                 resource.StorageKey,
                 ex.Message);
         }

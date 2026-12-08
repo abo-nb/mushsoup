@@ -3,6 +3,8 @@ import { useAuth } from './auth-context'
 import { Layout } from './components/Layout'
 import { PublicShell } from './components/PublicShell'
 import { Loading } from './components/Ui'
+import { AnalyticsPage } from './pages/AnalyticsPage'
+import { AdminPage } from './pages/AdminPage'
 import { BankDetailPage } from './pages/BankDetailPage'
 import { BankSettingsPage } from './pages/BankSettingsPage'
 import { BanksPage } from './pages/BanksPage'
@@ -25,6 +27,7 @@ import { ResourcesPage } from './pages/ResourcesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ShareLandingPage } from './pages/ShareLandingPage'
 import { SharedBankPage } from './pages/SharedBankPage'
+import { PageViewTracker } from './tracking'
 
 function ProtectedLayout() {
   const { user, isLoading } = useAuth()
@@ -42,8 +45,10 @@ function ProtectedLayout() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
+    <>
+      <PageViewTracker />
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
       <Route path="/s/:code" element={<ShareLandingPage />} />
       <Route path="/share/bank/:id" element={<SharedBankPage />} />
       <Route
@@ -61,6 +66,8 @@ export default function App() {
         <Route path="/public" element={<PublicBanksPage />} />
         <Route path="/favorites" element={<FavoritesPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
+        <Route path="/analytics" element={<AnalyticsPage />} />
+        <Route path="/admin" element={<AdminPage />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/notes/import" element={<NoteImportPage />} />
         <Route path="/notes/:id/settings" element={<NoteSettingsPage />} />
@@ -78,6 +85,7 @@ export default function App() {
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </>
   )
 }

@@ -136,6 +136,13 @@ internal sealed class QuestionCatalog(MongoDatabaseProvider provider, QuestionCa
         return (int)count;
     }
 
+    /// <summary>所有未删除题目的数量，含 pending 与 archived，供管理后台概览。</summary>
+    public async Task<int> CountAllAsync(CancellationToken cancellationToken = default)
+    {
+        var count = await Questions.CountDocumentsAsync(NotDeleted, cancellationToken: cancellationToken);
+        return (int)count;
+    }
+
     public async Task<IReadOnlyDictionary<string, int>> CountCreatedByUsersAsync(
         IReadOnlyCollection<string> userIds,
         CancellationToken cancellationToken = default)

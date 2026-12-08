@@ -2,7 +2,7 @@
 
 班级内共享题库 + 记忆算法驱动的刷题网站。
 
-已实现：**P1a**（登录、题库、单选/多选、练习判分）、**P1b**（公用选项池）、**P2**（记忆调度、每日复习、无限刷题）、**P1c**（批量导入、校验预览、LLM 提示词）、**P3-lite**（手动公开、公开内容页、题库设置、成员共享、学科标签、题目图片上传）、**讲义**（结构化 JSON 块、深层目录、阅读/设置/导入页）、**章节练习**、**深色模式**、**排行榜**（答对率 / 资料贡献 / 刷题量）、**最近**（最近常用 + 最新公开）、**分享短链接**（游客可读可练、不保存）、**继续练习**、**简体/繁体切换**、**收藏**、**练习范围**、**资源区**（文件上传、PDF 预览、Google Drive 存储）。
+已实现：**P1a**（登录、题库、单选/多选、练习判分）、**P1b**（公用选项池）、**P2**（记忆调度、每日复习、无限刷题）、**P1c**（批量导入、校验预览、LLM 提示词）、**P3-lite**（手动公开、公开内容页、题库设置、成员共享、学科标签、题目图片上传）、**讲义**（结构化 JSON 块、深层目录、阅读/设置/导入页）、**章节练习**、**深色模式**、**排行榜**（答对率 / 资料贡献 / 刷题量）、**最近**（最近常用 + 最新公开）、**分享短链接**（游客可读可练、不保存）、**继续练习**、**简体/繁体切换**、**收藏**、**练习范围**、**资源区**（文件上传、PDF 预览、Google Drive 存储）、**访问分析**（页面浏览、独立访客、热门页面）、**管理后台**（全量内容管理、成员列表）。
 
 ## 技术栈
 
@@ -89,12 +89,14 @@ node scripts/seed.mjs
 仓库根目录的 `render.yaml` 是 Render Blueprint，前后端一起部署成一个 Docker Web Service：构建阶段先 `pnpm build` 前端，把 `dist` 放进后端 `wwwroot`，运行时由 ASP.NET Core 同源提供页面、静态资源和 `/api`。
 
 1. 在 Render 新建 Blueprint，选择 `abo-nb/mushsoup`，它会读取根目录的 `render.yaml`；
-2. 按提示填写两个 `sync: false` 的环境变量：
+2. 按提示填写 `sync: false` 的环境变量：
    - `Mongo__ConnectionString`：MongoDB 连接串（含凭据）
    - `Verification__ApiKey`：外部验证服务的 Key
+   - `Resources__Drive__FolderId`：资源区在 Google Drive 里的文件夹 id
+   - `Resources__Drive__CredentialsJson`：Google Drive 凭据 JSON（单行）
 3. `Mongo__Database`、`Verification__BaseUrl` 已写在 `render.yaml` 里，可按需修改。
 
-不用 Blueprint、手动 New → Web Service 建服务也可以：Dockerfile 已经把 `ASPNETCORE_ENVIRONMENT=Production`、`Mongo__UseEmbedded=false`、`/tmp` 下的可写路径都定好了，`appsettings.Production.json` 补了生产默认值，所以同样只需要填 `Mongo__ConnectionString` 和 `Verification__ApiKey` 两个环境变量。
+不用 Blueprint、手动 New → Web Service 建服务也可以：Dockerfile 已经把 `ASPNETCORE_ENVIRONMENT=Production`、`Mongo__UseEmbedded=false`、`/tmp` 下的可写路径都定好了，`appsettings.Production.json` 补了生产默认值，所以同样只需要填上面这四个环境变量。资源区暂时不接 Drive 时，把 `Resources__Storage` 设成 `local` 即可（文件落在 `/tmp`，重新部署会丢）。
 
 `Mongo__UseEmbedded` 必须是 `false`：运行镜像以非 root 用户跑、`/app` 不可写，也没有 mongod 可执行文件。漏配这一项，启动时会抛 `Access to the path '/app/data' is denied`，容器反复重启。
 
@@ -303,6 +305,28 @@ API Key 只配置在服务端，浏览器永远拿不到，也不要提交进仓
 - 设置页可以选**简体中文 / 繁體中文**，立即生效，记在这台设备的 localStorage 里（`ms_lang`），不跟账号同步
 - 只做字形转换：整个界面、题库与讲义正文都按 OpenCC 字表实时换成繁体（`frontend/src/i18n-chars.ts`），不改写数据，也不做词汇层面的润色；`代码块`、输入框里的内容保持原样
 - 词级修正（`PHRASES` / `CORRECTIONS`）处理单字表容易弄错的常见词，例如 复制→複製、公里→公里、关系→關係
+
+### 管理后台
+
+只有班级管理员能在导航里看到「管理」（`/admin`）；其他人直接访问只看到空状态，接口统一返回 403。
+
+- 概览：成员 / 管理员数、题库（其中公开数）、讲义（其中公开数）、题目总数、资源数量与总大小
+- 「题库 / 讲义 / 资源」三张列表包含**私有内容**，显示作者，可以直接打开或删除；删除是软删除，资源会同时尽力删掉存储层的文件
+- 「成员」列表只读：显示名、Discord ID、是否管理员；不提供改角色或移除成员
+- 页头可以直接跳到「访问分析」
+- 管理员删除题库不级联删题，与普通删除行为一致；被删题库的题目随题库一起不可见
+- 接口：`GET /api/admin/overview|banks|notes|resources|members`，`DELETE /api/admin/banks|notes|resources/{id}`，都需要登录且是当前班级管理员
+
+### 访问分析
+
+只有班级管理员能在导航里看到「分析」（`/analytics`）；其他人打开会看到空状态，接口也返回 403。
+
+- 前端每次路由变化上报一次页面路径（同一路径不重复、登录页不计），`POST /api/analytics/pageview` 允许匿名，游客访问也计入
+- 后端先按天在内存里聚合，每 `Analytics:FlushSeconds`（默认 30）秒批量落库，避免每条访问都消耗一次数据库写入额度；停机时会补一次
+- 路径里的长 id 段（≥16 位 hex）折成 `:id`，热门页面按「题库详情 / 练习」这类模板统计，不会每个题库一条
+- 访客：登录用户按账号去重；匿名用 `IP + UA` 加盐哈希的前 16 位，不存原始 IP，跨天也去重（校园网同 IP 同 UA 会被合并）
+- 数据保留 `Analytics:RetentionDays`（默认 180）天，TTL 索引自动清理
+- 汇总接口 `GET /api/analytics/summary?days=7`（1..90 天），返回每日趋势、独立访客和热门页面 Top 10
 
 ### 排行榜
 

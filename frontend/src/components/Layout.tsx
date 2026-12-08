@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth-context'
-import { getNavConfig, NAV_ITEMS_BY_KEY, subscribeNav } from '../nav'
+import { getNavConfig, NAV_ITEMS_BY_KEY, canSeeNavItem, subscribeNav } from '../nav'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
 
@@ -21,8 +21,9 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [moreOpen])
 
-  const pinnedKeys = nav.order.filter((key) => nav.pinned.includes(key))
-  const moreKeys = nav.order.filter((key) => !nav.pinned.includes(key))
+  const visibleOrder = nav.order.filter((key) => canSeeNavItem(key, user?.isAdmin))
+  const pinnedKeys = visibleOrder.filter((key) => nav.pinned.includes(key))
+  const moreKeys = visibleOrder.filter((key) => !nav.pinned.includes(key))
   // 当前页在「更多」里时，让底栏的「更多」保持高亮。
   const moreActive = moreKeys.some((key) => {
     const item = NAV_ITEMS_BY_KEY.get(key)
@@ -46,7 +47,7 @@ export function Layout() {
           <nav className="main-nav" aria-label="主导航">
             {nav.order.map((key) => {
               const item = NAV_ITEMS_BY_KEY.get(key)
-              if (!item) return null
+              if (!item || !canSeeNavItem(key, user?.isAdmin)) return null
               return (
                 <NavLink
                   key={key}

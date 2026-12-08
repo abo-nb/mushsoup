@@ -8,6 +8,8 @@ export type NavKey =
   | 'public'
   | 'leaderboard'
   | 'favorites'
+  | 'analytics'
+  | 'admin'
   | 'settings'
 
 export interface NavItem {
@@ -29,11 +31,18 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'resources', label: '资源', path: '/resources', icon: 'folder' },
   { key: 'public', label: '公开', path: '/public', icon: 'globe' },
   { key: 'leaderboard', label: '排行', path: '/leaderboard', icon: 'trophy' },
+  { key: 'analytics', label: '分析', path: '/analytics', icon: 'chart' },
+  { key: 'admin', label: '管理', path: '/admin', icon: 'shield' },
   { key: 'favorites', label: '收藏', path: '/favorites', icon: 'star' },
   { key: 'settings', label: '设置', path: '/settings', icon: 'settings' },
 ]
 
 export const NAV_ITEMS_BY_KEY = new Map(NAV_ITEMS.map((item) => [item.key, item]))
+
+/** 「分析」和「管理」只对班级管理员显示；其余项所有人可见。 */
+export function canSeeNavItem(key: NavKey, isAdmin: boolean | undefined): boolean {
+  return key !== 'analytics' && key !== 'admin' ? true : Boolean(isAdmin)
+}
 
 export const MAX_PINNED = 5
 export const NAV_STORAGE_KEY = 'ms_nav'
@@ -46,6 +55,8 @@ const DEFAULT_ORDER: NavKey[] = [
   'public',
   'favorites',
   'leaderboard',
+  'analytics',
+  'admin',
   'settings',
 ]
 

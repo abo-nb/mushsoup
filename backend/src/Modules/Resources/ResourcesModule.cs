@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Resources.Contracts;
 using Resources.Storage;
 
 namespace Resources;
@@ -32,6 +33,7 @@ public sealed class ResourcesModule : IModule
         services.AddSingleton(options);
         services.AddSingleton<ResourceCache>();
         services.AddScoped<ResourceService>();
+        services.AddScoped<IResourceDirectory>(sp => sp.GetRequiredService<ResourceService>());
 
         if (string.Equals(options.Storage.Trim(), "drive", StringComparison.OrdinalIgnoreCase))
         {
